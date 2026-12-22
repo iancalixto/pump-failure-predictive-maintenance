@@ -1,0 +1,10 @@
+Variant,ROC-AUC,PR-AUC,Recall@Top5% (%),Recall@12/wk (%),OOF t_opt,Annual Cost @ t_opt (EUR),Annual Cost @ 12/wk (EUR),Mean Pred Prob,Brier (Calibration)
+3. HistGB Tree (Threshold Moving),0.8993,0.5963,65.4,67.3,0.02,2956800,3196800,0.03,0.0235
+5. HistGB + RandomUnderSampler (Inside CV),0.8938,0.4748,57.7,57.7,0.68,3115200,3916800,0.2,0.0998
+4. HistGB Tree (Class Weight Balanced),0.8816,0.631,61.5,67.3,0.15,3163200,3196800,0.054,0.0268
+9. HistGB + RUS + Platt Calibration,0.8969,0.5029,55.8,59.6,0.07,3355200,3772800,0.036,0.0279
+6. HistGB + SMOTE (Inside CV),0.8864,0.633,62.5,61.5,0.09,3374400,3628800,0.048,0.0241
+7. LogReg + SMOTE (Inside CV),0.8595,0.4012,46.2,48.1,0.66,4056000,4636800,0.315,0.1569
+2. LogReg (Class Weight Balanced),0.859,0.3922,43.3,45.2,0.71,4248000,4852800,0.316,0.1529
+8. LogReg Balanced + Prior Correction,0.859,0.3922,43.3,45.2,0.09,4257600,4852800,0.041,0.0304
+1. LogReg (Threshold Moving),0.8562,0.4172,47.1,49.0,0.08,4324800,4564800,0.043,0.0296
