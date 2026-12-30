@@ -4,18 +4,14 @@ Course: Data Science in Natural Sciences and Engineering (DSNSE) — FH Kufstein
 Team: **Ian Calixto · Tamino Schumacher · Leon Wohlers**
 
 ---
-## What This Branch Adds (`feature/data-audit-and-cleaning` — Step 2 of 10)
+## What This Branch Adds (`feature/feature-governance` — Step 3 of 10)
 
-Before training any model, we checked every column of the raw dataset in `notebooks/00_data_audit.ipynb` and turned our findings into tested cleaning rules in `src/pumpfail/clean.py` (**8 tests passing**):
+Every prediction is made on **Sunday at 23:59** for the coming week. In this branch, we audited all 32 columns against that rule (`docs/GOVERNANCE.md`) and added automatic leakage protection in `src/pumpfail/features.py` (**16 tests passing**):
 
-1. **40 exact duplicate rows removed (`10,249` -> `10,209` rows):** 40 `(pump_id, week_start)` pairs were exported twice with identical numbers and different `record_id`s.
-2. **9 pumps started mid-year (kept):** 9 pumps have fewer than 52 weeks, but once they start reporting, they have **zero missing weeks** until the end of 2025. They are real working pumps, so we keep them.
-3. **Missing sensors are NOT random:**
-   - **25 older pumps** have 100% missing vibration (no accelerometer installed).
-   - **29 older motors** have 100% missing winding temperature — heavily concentrated at **Site S3 (`47.4%` missing)**!
-   - By contrast, discharge pressure (`2.2%`), bearing temperature (`1.6%`), and seal leak (`3.1%`) have small random telemetry gaps across all sites.
-   - *Our fix:* Add `has_vib_sensor` and `has_rtd_sensor` (`0/1` flags), and **do not fill medians here** (imputation happens later inside cross-validation folds to avoid data leakage).
-4. **94 fake zero vibration values fixed:** Every row has `running_hours >= 5 h` and real vibration starts at `0.30 mm/s`, so `vibration_rms_mm_s == 0.0` (94 rows) is a lost sensor signal -> converted to `NaN`. Meanwhile, `seal_leak_rate_ml_h == 0.0` (88 rows) smoothly touches `0.1 ml/h` and represents a dry, intact seal -> kept as `0.0`.
+- **26 safe deployment features (`FEATURES`):** Master pump data, weekly operating summaries, weekly sensor averages, maintenance status at the end of the week, plus `has_vib_sensor` and `has_rtd_sensor`.
+- **3 helper keys excluded from `X`:** `record_id` (database ID), `pump_id` (used only to group folds and compute each pump's past history, so the model does not memorize pump tags), and `week_start` (used only to order and split time, since 2025 calendar dates will not repeat in 2026).
+- **The "perfect" leaky column (`repair_cost_eur`):** Filled in only after an emergency breakdown (`402/402` failures). Feeding `repair_cost_eur` into a model gives a fake **`ROC-AUC = 1.0000` and `PR-AUC = 1.0000`**, which is completely useless on Sunday night because the breakdown bill does not exist yet!
+- **Automatic code guard:** `split_features_target()` runs `validate_no_leakage(X)` and raises `LeakageError` if `repair_cost_eur`, `failure_mode`, `failure_next_week`, or IDs ever enter `X`.
 
 ---
 
@@ -46,8 +42,8 @@ make data && make test
 ## Progress So Far
 
 - [x] **1. `feature/project-setup`** — Folders, `uv` environment, decision log, and `load_raw()`.
-- [x] **2. `feature/data-audit-and-cleaning`** *(this branch)* — Audit notebook (`00_data_audit.ipynb`) and tested `clean()` (`10,209 x 32`).
-- [ ] **3. `feature/feature-governance`** — Check the Sunday 23:59 rule and block data leakage.
+- [x] **2. `feature/data-audit-and-cleaning`** — Audit notebook and tested `clean()` (`10,209 x 32`).
+- [x] **3. `feature/feature-governance`** *(this branch)* — `docs/GOVERNANCE.md`, `LeakageError` guards, and empirical leakage proof.
 - [ ] **4. `feature/imbalance-and-intern-model`** — Explore the 3.94% failure rate and explain Claims A & B.
 - [ ] **5. `feature/validation-and-cost-metrics`** — Build `GroupKFold`, temporal split, and Euro cost metrics.
 - [ ] **6. `feature/honest-baseline`** — First honest baseline model, validation comparison, and cost table.
