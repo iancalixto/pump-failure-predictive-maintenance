@@ -4,18 +4,14 @@ Course: Data Science in Natural Sciences and Engineering (DSNSE) — FH Kufstein
 Team: **Ian Calixto · Tamino Schumacher · Leon Wohlers**
 
 ---
-## What This Branch Adds (`feature/validation-and-cost-metrics` — Step 5 of 10 · Phase 1 Code)
+## What This Branch Adds (`feature/honest-baseline` — Step 6 of 10 · End of Phase 1)
 
-Rows from the same pump are not independent, and accuracy does not measure Euros. In this branch, we built and tested our validation and cost modules (**22 unit tests passing**):
+In `notebooks/02_honest_baseline.ipynb` (plus our clean grey-first/Okabe-Ito chart theme in `src/pumpfail/viz.py`), we completed all four tasks of **Phase 1**:
 
-1. **Honest Validation (`src/pumpfail/validation.py`):**
-   - `group_cv(n_splits=5)`: `GroupKFold` by `pump_id` so the same pump never appears in both training and validation of a fold (used to test unseen pumps and pick thresholds on training data without leakage).
-   - `temporal_split(df, n_train_weeks=39)`: Trains on weeks 1–39 (`7,609` rows) and tests on the future 13 weeks (`2,600` rows, Oct–Dec 2025).
-2. **Business Cost & Capacity Metrics (`src/pumpfail/metrics.py`):**
-   - `operational_cost()`: `€1,200 * inspections + €18,000 * missed_failures` (checked against hand-calculated unit tests).
-   - `annualize_cost()`: Scales 13-week test costs by `52 / 13 = 4` to a full 52-week year.
-   - `best_threshold()`: Finds the Euro-minimizing cutoff on out-of-fold training predictions without touching test data.
-   - `weekly_top_k_flags()` & `recall_at_weekly_budget()`: Flags at most `k = 12` highest-risk pumps *inside each calendar week* to match real technician capacity.
+1. **Why Random K-Fold misleads:** Random `StratifiedKFold` puts different weeks of the same pump in train and validation, inflating tree `PR-AUC` by **+4.0 points** (`0.618` vs. `0.578` on `GroupKFold`). For management, we report the **Temporal Split (39 weeks train -> 13 future weeks test)** paired with **`GroupKFold`**.
+2. **Right metrics vs. wrong metrics:** `Accuracy @ 0.50` (`96.54%`) and `F1 @ 0.50` (`0.297`) hide missed €18k breakdowns. Our plain `LogisticRegression` baseline reaches **`PR-AUC = 0.417` (>10x random `0.040`)**, catches **`49.0%` of failures under a 12-pump/week limit**, and outputs well-calibrated probabilities.
+3. **€3.16M/year saved without touching test labels:** Picking the threshold on training `GroupKFold` out-of-fold predictions gives **`t_opt = 0.08`** (right near theoretical `0.067`), cutting annualized cost from **€7.49M** (no inspections) and **€6.24M** (`@ 0.50`) down to **€4.32M/year**.
+4. **Which failure modes are caught:** At `t = 0.08`, linear baseline recall is high on **`seal` (`79.2%`)** and **`bearing` (`78.6%`)** (direct sensor rises), weak on **`motor` (`23.1%`)** and **`cavitation` (`0.0%`)** (non-linear physics -> addressed in Phase 2), and near zero on unpredictable **`other`** faults.
 
 ---
 
@@ -49,8 +45,8 @@ make data && make test
 - [x] **2. `feature/data-audit-and-cleaning`** — Audit notebook and tested `clean()` (`10,209 x 32`).
 - [x] **3. `feature/feature-governance`** — `docs/GOVERNANCE.md` and `LeakageError` guards.
 - [x] **4. `feature/imbalance-and-intern-model`** — Imbalance breakdown and refutation of Claims A & B.
-- [x] **5. `feature/validation-and-cost-metrics`** *(this branch)* — Tested `validation.py` and `metrics.py` (`22 passed`).
-- [ ] **6. `feature/honest-baseline`** — First honest baseline model, validation comparison, and cost table.
+- [x] **5. `feature/validation-and-cost-metrics`** — Tested `validation.py` and `metrics.py`.
+- [x] **6. `feature/honest-baseline`** *(this branch)* — Phase 1 baseline (`€4.32M/yr`), validation proof, and `viz.py` charts.
 - [ ] **7. `feature/imbalance-remedies`** — Test class weights, under-sampling, SMOTE leak demo, and Claim E calibration.
 - [ ] **8. `feature/temporal-features-and-modes`** — Past-only pump features, cavitation indicator, and Claim D modes.
 - [ ] **9. `feature/sunday-evening-list`** — Final 12 vs. 24 weekly budget, Claim C (Site S2), sensor retrofit, and limits.

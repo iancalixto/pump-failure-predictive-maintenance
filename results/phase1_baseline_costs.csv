@@ -1,0 +1,6 @@
+Policy,Inspections / Week,Caught (TP),Missed (FN),Recall (%),Annual Cost (EUR),Annual Savings vs. No Model (EUR)
+1. Never Inspect (Run-to-Failure),0.0,0,104,0.0,7488000,0
+2. Inspect Everything (All 200 pumps/wk),200.0,104,0,100.0,12480000,-4992000
+3. Baseline LogReg @ Default 0.50,1.8,19,85,18.3,6235200,1252800
+4. Baseline LogReg @ OOF Optimal (0.08),26.6,67,37,64.4,4324800,3163200
+5. Baseline LogReg @ Weekly Top-12 Budget,12.0,51,53,49.0,4564800,2923200
