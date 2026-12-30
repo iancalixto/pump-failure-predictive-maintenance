@@ -4,13 +4,18 @@ Course: Data Science in Natural Sciences and Engineering (DSNSE) — FH Kufstein
 Team: **Ian Calixto · Tamino Schumacher · Leon Wohlers**
 
 ---
-## What This Branch Adds (`feature/project-setup` — Step 1 of 10)
+## What This Branch Adds (`feature/data-audit-and-cleaning` — Step 2 of 10)
 
-This first branch sets up a clean, shared foundation for the whole team:
-- **Clear folder layout:** `src/pumpfail/` for shared Python code, `tests/` for `pytest` checks, `notebooks/` for step-by-step analysis, `docs/` for documentation, `results/` for summary tables, and `reports/figures/` for charts.
-- **Safe data folders:** Raw and cleaned CSV files live in `data/raw/` and `data/interim/` and are ignored by Git so we never push heavy data files.
-- **Shared data loader (`src/pumpfail/io.py`):** `load_raw()` loads `pump_weekly_condition.csv` (`10,249 rows x 30 columns`) and parses `week_start` as a real date, verified by **4 automated unit tests** (`tests/test_io.py`).
-- **Decision Log (`docs/DECISIONS.md`):** A simple table where we record *what* we decided, *why*, and *what alternative we rejected* so every team member can explain every choice in class.
+Before training any model, we checked every column of the raw dataset in `notebooks/00_data_audit.ipynb` and turned our findings into tested cleaning rules in `src/pumpfail/clean.py` (**8 tests passing**):
+
+1. **40 exact duplicate rows removed (`10,249` -> `10,209` rows):** 40 `(pump_id, week_start)` pairs were exported twice with identical numbers and different `record_id`s.
+2. **9 pumps started mid-year (kept):** 9 pumps have fewer than 52 weeks, but once they start reporting, they have **zero missing weeks** until the end of 2025. They are real working pumps, so we keep them.
+3. **Missing sensors are NOT random:**
+   - **25 older pumps** have 100% missing vibration (no accelerometer installed).
+   - **29 older motors** have 100% missing winding temperature — heavily concentrated at **Site S3 (`47.4%` missing)**!
+   - By contrast, discharge pressure (`2.2%`), bearing temperature (`1.6%`), and seal leak (`3.1%`) have small random telemetry gaps across all sites.
+   - *Our fix:* Add `has_vib_sensor` and `has_rtd_sensor` (`0/1` flags), and **do not fill medians here** (imputation happens later inside cross-validation folds to avoid data leakage).
+4. **94 fake zero vibration values fixed:** Every row has `running_hours >= 5 h` and real vibration starts at `0.30 mm/s`, so `vibration_rms_mm_s == 0.0` (94 rows) is a lost sensor signal -> converted to `NaN`. Meanwhile, `seal_leak_rate_ml_h == 0.0` (88 rows) smoothly touches `0.1 ml/h` and represents a dry, intact seal -> kept as `0.0`.
 
 ---
 
@@ -38,10 +43,10 @@ make data && make test
 ```
 
 ---
-## Branch Roadmap
+## Progress So Far
 
-- [x] **1. `feature/project-setup`** *(this branch)* — Folders, `uv` environment, decision log, and `load_raw()` + tests.
-- [ ] **2. `feature/data-audit-and-cleaning`** — Audit raw data issues and build deterministic `clean()`.
+- [x] **1. `feature/project-setup`** — Folders, `uv` environment, decision log, and `load_raw()`.
+- [x] **2. `feature/data-audit-and-cleaning`** *(this branch)* — Audit notebook (`00_data_audit.ipynb`) and tested `clean()` (`10,209 x 32`).
 - [ ] **3. `feature/feature-governance`** — Check the Sunday 23:59 rule and block data leakage.
 - [ ] **4. `feature/imbalance-and-intern-model`** — Explore the 3.94% failure rate and explain Claims A & B.
 - [ ] **5. `feature/validation-and-cost-metrics`** — Build `GroupKFold`, temporal split, and Euro cost metrics.
