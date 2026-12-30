@@ -4,14 +4,13 @@ Course: Data Science in Natural Sciences and Engineering (DSNSE) — FH Kufstein
 Team: **Ian Calixto · Tamino Schumacher · Leon Wohlers**
 
 ---
-## What This Branch Adds (`feature/honest-baseline` — Step 6 of 10 · End of Phase 1)
+## What This Branch Adds (`feature/imbalance-remedies` — Step 7 of 10 · Phase 2 Part A)
 
-In `notebooks/02_honest_baseline.ipynb` (plus our clean grey-first/Okabe-Ito chart theme in `src/pumpfail/viz.py`), we completed all four tasks of **Phase 1**:
+In `notebooks/03_imbalance_remedies.ipynb`, we compared **9 imbalance methods** using the exact same chronological split and out-of-fold threshold protocol:
 
-1. **Why Random K-Fold misleads:** Random `StratifiedKFold` puts different weeks of the same pump in train and validation, inflating tree `PR-AUC` by **+4.0 points** (`0.618` vs. `0.578` on `GroupKFold`). For management, we report the **Temporal Split (39 weeks train -> 13 future weeks test)** paired with **`GroupKFold`**.
-2. **Right metrics vs. wrong metrics:** `Accuracy @ 0.50` (`96.54%`) and `F1 @ 0.50` (`0.297`) hide missed €18k breakdowns. Our plain `LogisticRegression` baseline reaches **`PR-AUC = 0.417` (>10x random `0.040`)**, catches **`49.0%` of failures under a 12-pump/week limit**, and outputs well-calibrated probabilities.
-3. **€3.16M/year saved without touching test labels:** Picking the threshold on training `GroupKFold` out-of-fold predictions gives **`t_opt = 0.08`** (right near theoretical `0.067`), cutting annualized cost from **€7.49M** (no inspections) and **€6.24M** (`@ 0.50`) down to **€4.32M/year**.
-4. **Which failure modes are caught:** At `t = 0.08`, linear baseline recall is high on **`seal` (`79.2%`)** and **`bearing` (`78.6%`)** (direct sensor rises), weak on **`motor` (`23.1%`)** and **`cavitation` (`0.0%`)** (non-linear physics -> addressed in Phase 2), and near zero on unpredictable **`other`** faults.
+1. **Non-linear trees + threshold moving beat resampling:** Switching from `LogisticRegression` (`€4.32M/yr`) to plain `HistGradientBoosting` with OOF threshold moving cut annualized cost to **`€2.96M/yr`** (`€3.20M/yr` at 12 inspections/week, catching **`67.3%`** of failures) while keeping honest probabilities (`Brier = 0.0235`). Under-sampling threw away useful majority data (`PR-AUC` dropped to `0.475`), and honest `SMOTE` inside `imblearn.pipeline.Pipeline` (`€3.37M/yr`) did not beat threshold moving.
+2. **Why SMOTE *before* splitting is a classic leak:** Running `SMOTE` on the full table before splitting caused `PR-AUC` to jump from `0.633` to a **fake `0.9986`**, because nearest-neighbor interpolation creates synthetic training clones directly anchored on test-set failures.
+3. **Claim E Verdict (*"30% probability means 3 in 10 fail"*):** **False for weighted or resampled models unless recalibrated!** On `LogisticRegression(class_weight="balanced")`, out of `250` test pump-weeks scored **25%–35% ("~30%")**, only **`1.6%` actually failed** (an **18.7x overestimate**!). Applying **Bayes prior correction** or **held-out Platt calibration (`CalibratedClassifierCV`)** restored true failure probabilities (`Mean Pred Prob ~4%`).
 
 ---
 
@@ -46,8 +45,8 @@ make data && make test
 - [x] **3. `feature/feature-governance`** — `docs/GOVERNANCE.md` and `LeakageError` guards.
 - [x] **4. `feature/imbalance-and-intern-model`** — Imbalance breakdown and refutation of Claims A & B.
 - [x] **5. `feature/validation-and-cost-metrics`** — Tested `validation.py` and `metrics.py`.
-- [x] **6. `feature/honest-baseline`** *(this branch)* — Phase 1 baseline (`€4.32M/yr`), validation proof, and `viz.py` charts.
-- [ ] **7. `feature/imbalance-remedies`** — Test class weights, under-sampling, SMOTE leak demo, and Claim E calibration.
+- [x] **6. `feature/honest-baseline`** — Phase 1 baseline (`€4.32M/yr`), validation proof, and `viz.py` charts.
+- [x] **7. `feature/imbalance-remedies`** *(this branch)* — 9-remedy benchmark (`€2.96M/yr`), SMOTE `0.9986` leak proof, and **Claim E** repair.
 - [ ] **8. `feature/temporal-features-and-modes`** — Past-only pump features, cavitation indicator, and Claim D modes.
 - [ ] **9. `feature/sunday-evening-list`** — Final 12 vs. 24 weekly budget, Claim C (Site S2), sensor retrofit, and limits.
 - [ ] **10. `feature/final-documentation`** — Final executive summary and full reproducibility check.
