@@ -4,14 +4,13 @@ Course: Data Science in Natural Sciences and Engineering (DSNSE) — FH Kufstein
 Team: **Ian Calixto · Tamino Schumacher · Leon Wohlers**
 
 ---
-## What This Branch Adds (`feature/feature-governance` — Step 3 of 10)
+## What This Branch Adds (`feature/imbalance-and-intern-model` — Step 4 of 10 · End of Phase 0)
 
-Every prediction is made on **Sunday at 23:59** for the coming week. In this branch, we audited all 32 columns against that rule (`docs/GOVERNANCE.md`) and added automatic leakage protection in `src/pumpfail/features.py` (**16 tests passing**):
+In `notebooks/01_imbalance_and_intern_model.ipynb`, we measured how rare failures really are and reproduced the "Intern's Model" to test **Claim A** and **Claim B**:
 
-- **26 safe deployment features (`FEATURES`):** Master pump data, weekly operating summaries, weekly sensor averages, maintenance status at the end of the week, plus `has_vib_sensor` and `has_rtd_sensor`.
-- **3 helper keys excluded from `X`:** `record_id` (database ID), `pump_id` (used only to group folds and compute each pump's past history, so the model does not memorize pump tags), and `week_start` (used only to order and split time, since 2025 calendar dates will not repeat in 2026).
-- **The "perfect" leaky column (`repair_cost_eur`):** Filled in only after an emergency breakdown (`402/402` failures). Feeding `repair_cost_eur` into a model gives a fake **`ROC-AUC = 1.0000` and `PR-AUC = 1.0000`**, which is completely useless on Sunday night because the breakdown bill does not exist yet!
-- **Automatic code guard:** `split_features_target()` runs `validate_no_leakage(X)` and raises `LeakageError` if `repair_cost_eur`, `failure_mode`, `failure_next_week`, or IDs ever enter `X`.
+1. **Small real sample size (`3.94%` failures):** Out of `10,209` pump-weeks, only **`402` are failures** across `185` pumps (`15` pumps never fail all year). In the last 13 weeks of the year (`2,600` rows), there are `104` failures total — and rare causes like `motor` (`35/yr`) or `cavitation` (`43/yr`) have very few examples.
+2. **Claim A is False (*"96% accuracy means the problem is solved"*):** Because 96% of weeks are healthy, a dummy rule that always predicts *"no failure"* already gets **`96.00%` accuracy** while missing every breakdown (**>€7.2M/year** in breakdown bills). The intern's `LogisticRegression` at the default `0.50` threshold gets **`96.54%` accuracy** yet misses **`85` out of `104` breakdowns (`81.7%` missed)**!
+3. **Claim B is False (*"The model almost never raises a flag, so sensors tell us nothing"*):** The sensors actually carry strong signal (`ROC-AUC = 0.856`, giving failing pumps a **15x higher median risk score: `15.1%` vs. `1.0%`**). It only stayed quiet because a `50%` alarm cutoff is way too high for a `3.9%` event — lowering the cutoff to our economic break-even (`6.7%`) already catches **`71.2%` of failures (`74/104`)** with the exact same sensor data!
 
 ---
 
@@ -43,8 +42,8 @@ make data && make test
 
 - [x] **1. `feature/project-setup`** — Folders, `uv` environment, decision log, and `load_raw()`.
 - [x] **2. `feature/data-audit-and-cleaning`** — Audit notebook and tested `clean()` (`10,209 x 32`).
-- [x] **3. `feature/feature-governance`** *(this branch)* — `docs/GOVERNANCE.md`, `LeakageError` guards, and empirical leakage proof.
-- [ ] **4. `feature/imbalance-and-intern-model`** — Explore the 3.94% failure rate and explain Claims A & B.
+- [x] **3. `feature/feature-governance`** — `docs/GOVERNANCE.md` and `LeakageError` guards.
+- [x] **4. `feature/imbalance-and-intern-model`** *(this branch)* — Imbalance breakdown and refutation of **Claims A & B**.
 - [ ] **5. `feature/validation-and-cost-metrics`** — Build `GroupKFold`, temporal split, and Euro cost metrics.
 - [ ] **6. `feature/honest-baseline`** — First honest baseline model, validation comparison, and cost table.
 - [ ] **7. `feature/imbalance-remedies`** — Test class weights, under-sampling, SMOTE leak demo, and Claim E calibration.
